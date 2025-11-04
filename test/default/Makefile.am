@@ -268,7 +268,8 @@ TESTS_TARGETS = \
 	xof_shake128 \
 	xof_shake256 \
 	xof_turboshake128 \
-	xof_turboshake256
+	xof_turboshake256 \
+	test_memsec
 
 if !EMSCRIPTEN
 TESTS_TARGETS += \
@@ -543,6 +544,9 @@ xof_turboshake128_LDADD   = $(TESTS_LDADD)
 
 xof_turboshake256_SOURCE  = cmptest.h xof_turboshake256.c
 xof_turboshake256_LDADD   = $(TESTS_LDADD)
+
+test_memsec_SOURCE        = cmptest.h test_memsec.c
+test_memsec_LDADD         = $(TESTS_LDADD)
 
 if !MINIMAL
 TESTS_TARGETS += \
