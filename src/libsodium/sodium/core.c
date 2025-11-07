@@ -116,8 +116,15 @@ int
 sodium_crit_enter(void)
 {
     int ret;
+    struct timespec ts;
 
-    if ((ret = pthread_mutex_lock(&_sodium_lock)) == 0) {
+    // Try to lock with timeout to avoid deadlock
+    if (clock_gettime(CLOCK_REALTIME, &ts) != 0) {
+        return -1;
+    }
+    ts.tv_sec += 5; // 5 seconds timeout
+    
+    if ((ret = pthread_mutex_timedlock(&_sodium_lock, &ts)) == 0) {
         assert(locked == 0);
         locked = 1;
     }
@@ -147,10 +154,27 @@ sodium_crit_enter(void)
 {
 # ifdef HAVE_NANOSLEEP
     struct timespec q;
+    struct timespec timeout;
     memset(&q, 0, sizeof q);
+    q.tv_nsec = 1000000; // 1ms sleep between attempts
+    
+    // Set timeout to 5 seconds
+    if (clock_gettime(CLOCK_REALTIME, &timeout) != 0) {
+        return -1;
+    }
+    timeout.tv_sec += 5;
 # endif
+    
     while (__sync_lock_test_and_set(&_sodium_lock, 1) != 0) {
 # ifdef HAVE_NANOSLEEP
+        struct timespec now;
+        if (clock_gettime(CLOCK_REALTIME, &now) != 0) {
+            return -1;
+        }
+        if (now.tv_sec > timeout.tv_sec || 
+            (now.tv_sec == timeout.tv_sec && now.tv_nsec >= timeout.tv_nsec)) {
+            return -1; // Timeout reached
+        }
         (void) nanosleep(&q, NULL);
 # elif defined(__x86_64__) || defined(__i386__)
         __asm__ __volatile__ ("pause":::"memory");

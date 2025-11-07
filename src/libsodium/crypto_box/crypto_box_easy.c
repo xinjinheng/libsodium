@@ -41,8 +41,14 @@ crypto_box_easy_afternm(unsigned char *c, const unsigned char *m,
                         unsigned long long mlen, const unsigned char *n,
                         const unsigned char *k)
 {
+    // Parameter validation
+    if (c == NULL || m == NULL || n == NULL || k == NULL) {
+        sodium_misuse();
+        return -1;
+    }
     if (mlen > crypto_box_MESSAGEBYTES_MAX) {
         sodium_misuse();
+        return -1;
     }
     return crypto_box_detached_afternm(c + crypto_box_MACBYTES, c, m, mlen, n,
                                        k);
@@ -53,8 +59,14 @@ crypto_box_easy(unsigned char *c, const unsigned char *m,
                 unsigned long long mlen, const unsigned char *n,
                 const unsigned char *pk, const unsigned char *sk)
 {
+    // Parameter validation
+    if (c == NULL || m == NULL || n == NULL || pk == NULL || sk == NULL) {
+        sodium_misuse();
+        return -1;
+    }
     if (mlen > crypto_box_MESSAGEBYTES_MAX) {
         sodium_misuse();
+        return -1;
     }
     return crypto_box_detached(c + crypto_box_MACBYTES, c, m, mlen, n,
                                pk, sk);

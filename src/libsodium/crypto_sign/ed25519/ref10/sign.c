@@ -95,9 +95,18 @@ _crypto_sign_ed25519_detached(unsigned char *sig, unsigned long long *siglen_p,
 
 int
 crypto_sign_ed25519_detached(unsigned char *sig, unsigned long long *siglen_p,
-                             const unsigned char *m, unsigned long long mlen,
-                             const unsigned char *sk)
+                              const unsigned char *m, unsigned long long mlen,
+                              const unsigned char *sk)
 {
+    // Parameter validation
+    if (sig == NULL || sk == NULL) {
+        sodium_misuse();
+        return -1;
+    }
+    if (mlen > crypto_sign_ed25519_MESSAGEBYTES_MAX) {
+        sodium_misuse();
+        return -1;
+    }
     return _crypto_sign_ed25519_detached(sig, siglen_p, m, mlen, sk, 0);
 }
 
@@ -108,6 +117,15 @@ crypto_sign_ed25519(unsigned char *sm, unsigned long long *smlen_p,
 {
     unsigned long long siglen;
 
+    // Parameter validation
+    if (sm == NULL || sk == NULL) {
+        sodium_misuse();
+        return -1;
+    }
+    if (mlen > crypto_sign_ed25519_MESSAGEBYTES_MAX) {
+        sodium_misuse();
+        return -1;
+    }
     memmove(sm + crypto_sign_ed25519_BYTES, m, mlen);
     /* LCOV_EXCL_START */
     if (crypto_sign_ed25519_detached(
@@ -117,6 +135,7 @@ crypto_sign_ed25519(unsigned char *sm, unsigned long long *smlen_p,
             *smlen_p = 0;
         }
         memset(sm, 0, mlen + crypto_sign_ed25519_BYTES);
+        sodium_misuse();
         return -1;
     }
     /* LCOV_EXCL_STOP */
