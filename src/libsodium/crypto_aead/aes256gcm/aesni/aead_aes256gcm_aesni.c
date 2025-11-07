@@ -749,11 +749,25 @@ crypto_aead_aes256gcm_encrypt_detached_afternm(unsigned char *c, unsigned char *
     const size_t                   m_len  = (size_t) m_len_;
 
     (void) nsec;
+    // Parameter validation
+    if (c == NULL || mac == NULL || npub == NULL || st_ == NULL) {
+        sodium_misuse();
+        return -1;
+    }
+    if (m_len_ > 0 && m == NULL) {
+        sodium_misuse();
+        return -1;
+    }
+    if (ad_len_ > 0 && ad == NULL) {
+        sodium_misuse();
+        return -1;
+    }
     if (maclen_p != NULL) {
         *maclen_p = 0;
     }
     if (ad_len_ > SODIUM_SIZE_MAX || m_len_ > SODIUM_SIZE_MAX) {
         sodium_misuse();
+        return -1;
     }
     gh_required_blocks = required_blocks(ad_len, m_len);
     if (gh_required_blocks == 0) {

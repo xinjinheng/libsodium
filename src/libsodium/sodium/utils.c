@@ -635,17 +635,143 @@ _sodium_malloc(const size_t size)
 }
 #endif /* !HAVE_ALIGNED_MALLOC */
 
+// Memory allocation cache pool for emergency use
+static struct {
+    void  **blocks;
+    size_t *sizes;
+    size_t  count;
+    size_t  capacity;
+    sodium_mutex_t mutex;
+} mem_cache = { NULL, NULL, 0, 0, SODIUM_MUTEX_INITIALIZER };
+
+// Initialize memory cache pool
+static void
+_mem_cache_init(void)
+{
+    if (mem_cache.capacity == 0) {
+        mem_cache.capacity = 16;
+        mem_cache.blocks = (void **) malloc(mem_cache.capacity * sizeof(void *));
+        mem_cache.sizes = (size_t *) malloc(mem_cache.capacity * sizeof(size_t));
+        if (mem_cache.blocks != NULL && mem_cache.sizes != NULL) {
+            memset(mem_cache.blocks, 0, mem_cache.capacity * sizeof(void *));
+            memset(mem_cache.sizes, 0, mem_cache.capacity * sizeof(size_t));
+        } else {
+            free(mem_cache.blocks);
+            free(mem_cache.sizes);
+            mem_cache.blocks = NULL;
+            mem_cache.sizes = NULL;
+            mem_cache.capacity = 0;
+        }
+    }
+}
+
+// Add a block to memory cache
+static void
+_mem_cache_add(void *ptr, size_t size)
+{
+    _mem_cache_init();
+    if (mem_cache.capacity == 0) {
+        return;
+    }
+    sodium_mutex_lock(&mem_cache.mutex);
+    if (mem_cache.count < mem_cache.capacity) {
+        mem_cache.blocks[mem_cache.count] = ptr;
+        mem_cache.sizes[mem_cache.count] = size;
+        mem_cache.count++;
+    }
+    sodium_mutex_unlock(&mem_cache.mutex);
+}
+
+// Get a block from memory cache
+static void *
+_mem_cache_get(size_t size)
+{
+    void  *ptr = NULL;
+    size_t i;
+
+    _mem_cache_init();
+    if (mem_cache.capacity == 0) {
+        return NULL;
+    }
+    sodium_mutex_lock(&mem_cache.mutex);
+    for (i = 0; i < mem_cache.count; i++) {
+        if (mem_cache.sizes[i] >= size) {
+            ptr = mem_cache.blocks[i];
+            mem_cache.blocks[i] = mem_cache.blocks[mem_cache.count - 1];
+            mem_cache.sizes[i] = mem_cache.sizes[mem_cache.count - 1];
+            mem_cache.count--;
+            break;
+        }
+    }
+    sodium_mutex_unlock(&mem_cache.mutex);
+    return ptr;
+}
+
+// Clear memory cache
+static void
+_mem_cache_clear(void)
+{
+    size_t i;
+
+    sodium_mutex_lock(&mem_cache.mutex);
+    for (i = 0; i < mem_cache.count; i++) {
+        sodium_free(mem_cache.blocks[i]);
+    }
+    free(mem_cache.blocks);
+    free(mem_cache.sizes);
+    mem_cache.blocks = NULL;
+    mem_cache.sizes = NULL;
+    mem_cache.count = 0;
+    mem_cache.capacity = 0;
+    sodium_mutex_unlock(&mem_cache.mutex);
+}
+
 __attribute__((malloc)) void *
 sodium_malloc(const size_t size)
 {
     void *ptr;
+    int   retry = 3;
 
-    if ((ptr = _sodium_malloc(size)) == NULL) {
-        return NULL;
+    // First attempt: normal allocation
+    if ((ptr = _sodium_malloc(size)) != NULL) {
+        memset(ptr, (int) GARBAGE_VALUE, size);
+        return ptr;
     }
-    memset(ptr, (int) GARBAGE_VALUE, size);
 
-    return ptr;
+    // Second attempt: try to get from cache
+    if ((ptr = _mem_cache_get(size)) != NULL) {
+        memset(ptr, (int) GARBAGE_VALUE, size);
+        return ptr;
+    }
+
+    // Third attempt: try to free some cache and retry
+    while (retry-- > 0) {
+        // Free half of the cache to make room
+        sodium_mutex_lock(&mem_cache.mutex);
+        if (mem_cache.count > 0) {
+            size_t half = mem_cache.count / 2;
+            size_t i;
+
+            for (i = 0; i < half; i++) {
+                sodium_free(mem_cache.blocks[i]);
+            }
+            memmove(mem_cache.blocks, mem_cache.blocks + half, 
+                    (mem_cache.count - half) * sizeof(void *));
+            memmove(mem_cache.sizes, mem_cache.sizes + half, 
+                    (mem_cache.count - half) * sizeof(size_t));
+            mem_cache.count -= half;
+        }
+        sodium_mutex_unlock(&mem_cache.mutex);
+
+        // Retry normal allocation
+        if ((ptr = _sodium_malloc(size)) != NULL) {
+            memset(ptr, (int) GARBAGE_VALUE, size);
+            return ptr;
+        }
+    }
+
+    // All attempts failed
+    return NULL;
 }
 
 __attribute__((malloc)) void *

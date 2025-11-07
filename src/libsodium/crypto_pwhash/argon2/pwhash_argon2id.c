@@ -138,6 +138,10 @@ crypto_pwhash_argon2id(unsigned char *const out, unsigned long long outlen,
                        const unsigned char *const salt,
                        unsigned long long opslimit, size_t memlimit, int alg)
 {
+    if (out == NULL || passwd == NULL || salt == NULL) {
+        sodium_misuse();
+        return -1;
+    }
     memset(out, 0, outlen);
     if (outlen > crypto_pwhash_argon2id_BYTES_MAX) {
         errno = EFBIG;
@@ -184,6 +188,10 @@ crypto_pwhash_argon2id_str(char out[crypto_pwhash_argon2id_STRBYTES],
                            unsigned long long passwdlen,
                            unsigned long long opslimit, size_t memlimit)
 {
+    if (out == NULL || passwd == NULL) {
+        sodium_misuse();
+        return -1;
+    }
     unsigned char salt[crypto_pwhash_argon2id_SALTBYTES];
 
     memset(out, 0, crypto_pwhash_argon2id_STRBYTES);
