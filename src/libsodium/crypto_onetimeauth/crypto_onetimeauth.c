@@ -1,6 +1,7 @@
 
 #include "crypto_onetimeauth.h"
 #include "randombytes.h"
+#include "error_handling.h"
 
 size_t
 crypto_onetimeauth_statebytes(void)
@@ -24,6 +25,9 @@ int
 crypto_onetimeauth(unsigned char *out, const unsigned char *in,
                    unsigned long long inlen, const unsigned char *k)
 {
+    SODIUM_CHECK_NULL(out, -1);
+    SODIUM_CHECK_NULL(in, -1);
+    SODIUM_CHECK_NULL(k, -1);
     return crypto_onetimeauth_poly1305(out, in, inlen, k);
 }
 
@@ -31,6 +35,9 @@ int
 crypto_onetimeauth_verify(const unsigned char *h, const unsigned char *in,
                           unsigned long long inlen, const unsigned char *k)
 {
+    SODIUM_CHECK_NULL(h, -1);
+    SODIUM_CHECK_NULL(in, -1);
+    SODIUM_CHECK_NULL(k, -1);
     return crypto_onetimeauth_poly1305_verify(h, in, inlen, k);
 }
 
@@ -38,6 +45,8 @@ int
 crypto_onetimeauth_init(crypto_onetimeauth_state *state,
                         const unsigned char *key)
 {
+    SODIUM_CHECK_NULL(state, -1);
+    SODIUM_CHECK_NULL(key, -1);
     return crypto_onetimeauth_poly1305_init
         ((crypto_onetimeauth_poly1305_state *) state, key);
 }
@@ -47,6 +56,14 @@ crypto_onetimeauth_update(crypto_onetimeauth_state *state,
                           const unsigned char *in,
                           unsigned long long inlen)
 {
+    SODIUM_CHECK_NULL(state, -1);
+    /* in can be NULL if inlen is 0 */
+    if (in == NULL && inlen > 0) {
+        sodium_trigger_error(SODIUM_ERROR_NULL_POINTER,
+                            "Null input pointer with non-zero length",
+                            "crypto_onetimeauth_update", __FILE__, __LINE__, NULL);
+        return -1;
+    }
     return crypto_onetimeauth_poly1305_update
         ((crypto_onetimeauth_poly1305_state *) state, in, inlen);
 }
@@ -55,6 +72,8 @@ int
 crypto_onetimeauth_final(crypto_onetimeauth_state *state,
                          unsigned char *out)
 {
+    SODIUM_CHECK_NULL(state, -1);
+    SODIUM_CHECK_NULL(out, -1);
     return crypto_onetimeauth_poly1305_final
         ((crypto_onetimeauth_poly1305_state *) state, out);
 }
@@ -67,5 +86,6 @@ crypto_onetimeauth_primitive(void)
 
 void crypto_onetimeauth_keygen(unsigned char k[crypto_onetimeauth_KEYBYTES])
 {
+    SODIUM_CHECK_NULL(k, );
     randombytes_buf(k, crypto_onetimeauth_KEYBYTES);
 }
