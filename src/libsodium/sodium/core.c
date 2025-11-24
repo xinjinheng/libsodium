@@ -24,8 +24,10 @@
 static volatile int initialized;
 static volatile int locked;
 
+#include "error_handling.h"
+
 int
-sodium_init(void)
+ sodium_init(void)
 {
     if (sodium_crit_enter() != 0) {
         return -1; /* LCOV_EXCL_LINE */
@@ -47,6 +49,13 @@ sodium_init(void)
     _crypto_stream_salsa20_pick_best_implementation();
     _crypto_aead_aegis128l_pick_best_implementation();
     _crypto_aead_aegis256_pick_best_implementation();
+    /* Initialize error handling subsystem */
+    if (sodium_error_init() != 0) {
+        if (sodium_crit_leave() != 0) {
+            return -1; /* LCOV_EXCL_LINE */
+        }
+        return -1;
+    }
     initialized = 1;
     if (sodium_crit_leave() != 0) {
         return -1; /* LCOV_EXCL_LINE */
