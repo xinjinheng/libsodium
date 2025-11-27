@@ -86,6 +86,71 @@ AC_ARG_ENABLE(asm,
   enable_asm="yes"
 ])
 
+AC_ARG_ENABLE(error-handling,
+[AS_HELP_STRING(--disable-error-handling,[Do not compile with error handling framework])],
+[
+  AS_IF([test "x$enableval" = "xno"], [
+    enable_error_handling="no"
+  ], [
+    enable_error_handling="yes"
+  ])
+],
+[
+  enable_error_handling="yes"
+])
+
+AC_ARG_ENABLE(null-pointer-protection,
+[AS_HELP_STRING(--disable-null-pointer-protection,[Do not compile with null pointer protection])],
+[
+  AS_IF([test "x$enableval" = "xno"], [
+    enable_null_pointer_protection="no"
+  ], [
+    enable_null_pointer_protection="yes"
+  ])
+],
+[
+  enable_null_pointer_protection="yes"
+])
+
+AC_ARG_ENABLE(memory-protection,
+[AS_HELP_STRING(--disable-memory-protection,[Do not compile with memory protection])],
+[
+  AS_IF([test "x$enableval" = "xno"], [
+    enable_memory_protection="no"
+  ], [
+    enable_memory_protection="yes"
+  ])
+],
+[
+  enable_memory_protection="yes"
+])
+
+AC_ARG_ENABLE(network-protection,
+[AS_HELP_STRING(--disable-network-protection,[Do not compile with network protection])],
+[
+  AS_IF([test "x$enableval" = "xno"], [
+    enable_network_protection="no"
+  ], [
+    enable_network_protection="yes"
+  ])
+],
+[
+  enable_network_protection="yes"
+])
+
+AC_ARG_ENABLE(stack-trace,
+[AS_HELP_STRING(--enable-stack-trace,[Compile with stack trace support])],
+[
+  AS_IF([test "x$enableval" = "xyes"], [
+    enable_stack_trace="yes"
+  ], [
+    enable_stack_trace="no"
+  ])
+],
+[
+  enable_stack_trace="no"
+])
+
 AS_IF([test "x$EMSCRIPTEN" != "x"], [
   AX_CHECK_COMPILE_FLAG([-s ASSERTIONS=0], [
     enable_asm="no"
@@ -94,6 +159,27 @@ AS_IF([test "x$EMSCRIPTEN" != "x"], [
     AC_MSG_WARN([EMSCRIPTEN environment variable defined, but emcc doesn\'t appear to be used - Assuming compilation to native code])
     CFLAGS="$CFLAGS -U__EMSCRIPTEN__"
     unset EMSCRIPTEN
+  ])
+])
+
+# Error handling framework configuration
+AS_IF([test "x$enable_error_handling" = "xyes"], [
+  AC_DEFINE([SODIUM_ENABLE_ERROR_HANDLING], [1], [Enable error handling framework])
+  
+  AS_IF([test "x$enable_null_pointer_protection" = "xyes"], [
+    AC_DEFINE([SODIUM_ENABLE_NULL_POINTER_PROTECTION], [1], [Enable null pointer protection])
+  ])
+  
+  AS_IF([test "x$enable_memory_protection" = "xyes"], [
+    AC_DEFINE([SODIUM_ENABLE_MEMORY_PROTECTION], [1], [Enable memory protection])
+  ])
+  
+  AS_IF([test "x$enable_network_protection" = "xyes"], [
+    AC_DEFINE([SODIUM_ENABLE_NETWORK_PROTECTION], [1], [Enable network protection])
+  ])
+  
+  AS_IF([test "x$enable_stack_trace" = "xyes"], [
+    AC_DEFINE([SODIUM_ENABLE_STACK_TRACE], [1], [Enable stack trace support])
   ])
 ])
 

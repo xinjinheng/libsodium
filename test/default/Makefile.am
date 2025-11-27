@@ -91,7 +91,9 @@ EXTRA_DIST = \
 	xof_shake128.exp \
 	xof_shake256.exp \
 	xof_turboshake128.exp \
-	xof_turboshake256.exp
+	xof_turboshake256.exp \
+	error_handling_test.exp \
+	error_handling_fuzz_test.exp
 
 DISTCLEANFILES = \
 	aead_aegis128l.res \
@@ -181,7 +183,9 @@ DISTCLEANFILES = \
 	xof_shake128.res \
 	xof_shake256.res \
 	xof_turboshake128.res \
-	xof_turboshake256.res
+	xof_turboshake256.res \
+	error_handling_test.res \
+	error_handling_fuzz_test.res
 
 AM_CPPFLAGS = \
 	-DTEST_SRCDIR=\"@srcdir@\" \
@@ -268,7 +272,9 @@ TESTS_TARGETS = \
 	xof_shake128 \
 	xof_shake256 \
 	xof_turboshake128 \
-	xof_turboshake256
+	xof_turboshake256 \
+	error_handling_test \
+	error_handling_fuzz_test
 
 if !EMSCRIPTEN
 TESTS_TARGETS += \
@@ -297,6 +303,12 @@ aead_aes256gcm2_LDADD                 = $(TESTS_LDADD)
 
 aead_chacha20poly1305_SOURCE          = cmptest.h aead_chacha20poly1305.c
 aead_chacha20poly1305_LDADD           = $(TESTS_LDADD)
+
+error_handling_test_SOURCE            = error_handling_test.c
+error_handling_test_LDADD             = $(TESTS_LDADD)
+
+error_handling_fuzz_test_SOURCE       = error_handling_fuzz_test.c
+error_handling_fuzz_test_LDADD        = $(TESTS_LDADD)
 
 aead_chacha20poly13052_SOURCE         = cmptest.h aead_chacha20poly13052.c
 aead_chacha20poly13052_LDADD          = $(TESTS_LDADD)
