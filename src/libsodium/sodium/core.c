@@ -28,27 +28,111 @@ int
 sodium_init(void)
 {
     if (sodium_crit_enter() != 0) {
+        sodium_exception_raise(SODIUM_EXCEPTION_UNKNOWN,
+                              __func__, __FILE__, __LINE__,
+                              "Failed to enter critical section", NULL);
         return -1; /* LCOV_EXCL_LINE */
     }
     if (initialized != 0) {
         if (sodium_crit_leave() != 0) {
+            sodium_exception_raise(SODIUM_EXCEPTION_UNKNOWN,
+                                  __func__, __FILE__, __LINE__,
+                                  "Failed to leave critical section", NULL);
             return -1; /* LCOV_EXCL_LINE */
         }
         return 1;
     }
     _sodium_runtime_get_cpu_features();
     randombytes_stir();
-    _sodium_alloc_init();
-    _crypto_pwhash_argon2_pick_best_implementation();
-    _crypto_generichash_blake2b_pick_best_implementation();
-    _crypto_onetimeauth_poly1305_pick_best_implementation();
-    _crypto_scalarmult_curve25519_pick_best_implementation();
-    _crypto_stream_chacha20_pick_best_implementation();
-    _crypto_stream_salsa20_pick_best_implementation();
-    _crypto_aead_aegis128l_pick_best_implementation();
-    _crypto_aead_aegis256_pick_best_implementation();
+    
+    /* Call internal initialization functions with error checking */
+    if (_sodium_alloc_init() != 0) {
+        sodium_exception_raise(SODIUM_EXCEPTION_MEMORY_ALLOC,
+                              __func__, __FILE__, __LINE__,
+                              "Failed to initialize allocator", NULL);
+        if (sodium_crit_leave() != 0) {
+            return -1; /* LCOV_EXCL_LINE */
+        }
+        return -1;
+    }
+    if (_crypto_pwhash_argon2_pick_best_implementation() != 0) {
+        sodium_exception_raise(SODIUM_EXCEPTION_UNKNOWN,
+                              __func__, __FILE__, __LINE__,
+                              "Failed to pick Argon2 implementation", NULL);
+        if (sodium_crit_leave() != 0) {
+            return -1; /* LCOV_EXCL_LINE */
+        }
+        return -1;
+    }
+    if (_crypto_generichash_blake2b_pick_best_implementation() != 0) {
+        sodium_exception_raise(SODIUM_EXCEPTION_UNKNOWN,
+                              __func__, __FILE__, __LINE__,
+                              "Failed to pick Blake2b implementation", NULL);
+        if (sodium_crit_leave() != 0) {
+            return -1; /* LCOV_EXCL_LINE */
+        }
+        return -1;
+    }
+    if (_crypto_onetimeauth_poly1305_pick_best_implementation() != 0) {
+        sodium_exception_raise(SODIUM_EXCEPTION_UNKNOWN,
+                              __func__, __FILE__, __LINE__,
+                              "Failed to pick Poly1305 implementation", NULL);
+        if (sodium_crit_leave() != 0) {
+            return -1; /* LCOV_EXCL_LINE */
+        }
+        return -1;
+    }
+    if (_crypto_scalarmult_curve25519_pick_best_implementation() != 0) {
+        sodium_exception_raise(SODIUM_EXCEPTION_UNKNOWN,
+                              __func__, __FILE__, __LINE__,
+                              "Failed to pick Curve25519 implementation", NULL);
+        if (sodium_crit_leave() != 0) {
+            return -1; /* LCOV_EXCL_LINE */
+        }
+        return -1;
+    }
+    if (_crypto_stream_chacha20_pick_best_implementation() != 0) {
+        sodium_exception_raise(SODIUM_EXCEPTION_UNKNOWN,
+                              __func__, __FILE__, __LINE__,
+                              "Failed to pick ChaCha20 implementation", NULL);
+        if (sodium_crit_leave() != 0) {
+            return -1; /* LCOV_EXCL_LINE */
+        }
+        return -1;
+    }
+    if (_crypto_stream_salsa20_pick_best_implementation() != 0) {
+        sodium_exception_raise(SODIUM_EXCEPTION_UNKNOWN,
+                              __func__, __FILE__, __LINE__,
+                              "Failed to pick Salsa20 implementation", NULL);
+        if (sodium_crit_leave() != 0) {
+            return -1; /* LCOV_EXCL_LINE */
+        }
+        return -1;
+    }
+    if (_crypto_aead_aegis128l_pick_best_implementation() != 0) {
+        sodium_exception_raise(SODIUM_EXCEPTION_UNKNOWN,
+                              __func__, __FILE__, __LINE__,
+                              "Failed to pick AEGIS128L implementation", NULL);
+        if (sodium_crit_leave() != 0) {
+            return -1; /* LCOV_EXCL_LINE */
+        }
+        return -1;
+    }
+    if (_crypto_aead_aegis256_pick_best_implementation() != 0) {
+        sodium_exception_raise(SODIUM_EXCEPTION_UNKNOWN,
+                              __func__, __FILE__, __LINE__,
+                              "Failed to pick AEGIS256 implementation", NULL);
+        if (sodium_crit_leave() != 0) {
+            return -1; /* LCOV_EXCL_LINE */
+        }
+        return -1;
+    }
+    
     initialized = 1;
     if (sodium_crit_leave() != 0) {
+        sodium_exception_raise(SODIUM_EXCEPTION_UNKNOWN,
+                              __func__, __FILE__, __LINE__,
+                              "Failed to leave critical section", NULL);
         return -1; /* LCOV_EXCL_LINE */
     }
     return 0;

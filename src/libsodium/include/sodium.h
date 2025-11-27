@@ -3,7 +3,7 @@
 #define sodium_H
 
 #include "sodium/version.h"
-
+#include "sodium/error_handling.h"
 #include "sodium/core.h"
 #include "sodium/crypto_aead_aes256gcm.h"
 #include "sodium/crypto_aead_aegis128l.h"

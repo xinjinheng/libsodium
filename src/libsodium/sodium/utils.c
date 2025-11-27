@@ -125,10 +125,24 @@ _sodium_dummy_symbol_to_prevent_memzero_lto(void *const  pnt,
 void
 sodium_memzero(void * const pnt, const size_t len)
 {
+    /* Check for null pointer and invalid length */
+    if (pnt == NULL) {
+        sodium_exception_raise(SODIUM_EXCEPTION_NULL_POINTER,
+                              __func__, __FILE__, __LINE__,
+                              "Null pointer in sodium_memzero", NULL);
+        return;
+    }
+    if (len == 0 || len >= (size_t) SIZE_MAX) {
+        sodium_exception_raise(SODIUM_EXCEPTION_INVALID_LENGTH,
+                              __func__, __FILE__, __LINE__,
+                              "Invalid length in sodium_memzero", NULL);
+        return;
+    }
+
 #if defined(_WIN32) && !defined(__CRT_INLINE)
     SecureZeroMemory(pnt, len);
 #elif defined(HAVE_MEMSET_S)
-    if (len > 0U && memset_s(pnt, (rsize_t) len, 0, (rsize_t) len) != 0) {
+    if (memset_s(pnt, (rsize_t) len, 0, (rsize_t) len) != 0) {
         sodium_misuse(); /* LCOV_EXCL_LINE */
     }
 #elif defined(HAVE_EXPLICIT_BZERO)
@@ -138,15 +152,13 @@ sodium_memzero(void * const pnt, const size_t len)
 #elif defined(HAVE_EXPLICIT_MEMSET)
     explicit_memset(pnt, 0, len);
 #elif HAVE_WEAK_SYMBOLS
-    if (len > 0U) {
-        memset(pnt, 0, len);
-        _sodium_dummy_symbol_to_prevent_memzero_lto(pnt, len);
-    }
+    memset(pnt, 0, len);
+    _sodium_dummy_symbol_to_prevent_memzero_lto(pnt, len);
 # ifdef HAVE_INLINE_ASM
     __asm__ __volatile__ ("" : : "r"(pnt) : "memory");
 # endif
 #else
-    volatile unsigned char *volatile pnt_ =
+    volatile unsigned char *volatile pnt_ = 
         (volatile unsigned char *volatile) pnt;
     size_t i = (size_t) 0U;
 
@@ -186,13 +198,27 @@ _sodium_dummy_symbol_to_prevent_memcmp_lto(const unsigned char *b1,
 int
 sodium_memcmp(const void *const b1_, const void *const b2_, size_t len)
 {
+    /* Check for null pointers and invalid length */
+    if (b1_ == NULL || b2_ == NULL) {
+        sodium_exception_raise(SODIUM_EXCEPTION_NULL_POINTER,
+                              __func__, __FILE__, __LINE__,
+                              "Null pointer in sodium_memcmp", NULL);
+        return -1;
+    }
+    if (len == 0 || len >= (size_t) SIZE_MAX) {
+        sodium_exception_raise(SODIUM_EXCEPTION_INVALID_LENGTH,
+                              __func__, __FILE__, __LINE__,
+                              "Invalid length in sodium_memcmp", NULL);
+        return -1;
+    }
+
 #ifdef HAVE_WEAK_SYMBOLS
     const unsigned char *b1 = (const unsigned char *) b1_;
     const unsigned char *b2 = (const unsigned char *) b2_;
 #else
-    const volatile unsigned char *volatile b1 =
+    const volatile unsigned char *volatile b1 = 
         (const volatile unsigned char *volatile) b1_;
-    const volatile unsigned char *volatile b2 =
+    const volatile unsigned char *volatile b2 = 
         (const volatile unsigned char *volatile) b2_;
 #endif
     size_t                 i;
@@ -640,22 +666,54 @@ sodium_malloc(const size_t size)
 {
     void *ptr;
 
+    /* Check for extreme size requests */
+    if (size == 0 || size >= (size_t) SIZE_MAX - 1) {
+        sodium_memory_audit_log("malloc", NULL, size, __func__, __FILE__, __LINE__, SODIUM_ERROR_MEMORY_SIZE);
+        sodium_exception_raise(SODIUM_EXCEPTION_MEMORY_SIZE,
+                              __func__, __FILE__, __LINE__,
+                              "Invalid memory size requested", NULL);
+        errno = ENOMEM;
+        return NULL;
+    }
+
     if ((ptr = _sodium_malloc(size)) == NULL) {
+        sodium_memory_audit_log("malloc", NULL, size, __func__, __FILE__, __LINE__, SODIUM_ERROR_MEMORY_ALLOC);
+        sodium_exception_raise(SODIUM_EXCEPTION_MEMORY_ALLOC,
+                              __func__, __FILE__, __LINE__,
+                              "Memory allocation failed", NULL);
         return NULL;
     }
     memset(ptr, (int) GARBAGE_VALUE, size);
 
+    sodium_memory_audit_log("malloc", ptr, size, __func__, __FILE__, __LINE__, SODIUM_SUCCESS);
     return ptr;
 }
 
 __attribute__((malloc)) void *
 sodium_allocarray(size_t count, size_t size)
 {
-    if (count > (size_t) 0U && size >= (size_t) SIZE_MAX / count) {
+    /* Check for null pointer and extreme size requests */
+    if (count == 0 || size == 0) {
+        sodium_memory_audit_log("allocarray", NULL, count * size, __func__, __FILE__, __LINE__, SODIUM_ERROR_MEMORY_SIZE);
+        sodium_exception_raise(SODIUM_EXCEPTION_MEMORY_SIZE,
+                              __func__, __FILE__, __LINE__,
+                              "Invalid memory size requested", NULL);
         errno = ENOMEM;
         return NULL;
     }
-    return sodium_malloc(count * size);
+    if (size >= (size_t) SIZE_MAX / count) {
+        sodium_memory_audit_log("allocarray", NULL, count * size, __func__, __FILE__, __LINE__, SODIUM_ERROR_MEMORY_SIZE);
+        sodium_exception_raise(SODIUM_EXCEPTION_MEMORY_SIZE,
+                              __func__, __FILE__, __LINE__,
+                              "Memory allocation would overflow", NULL);
+        errno = ENOMEM;
+        return NULL;
+    }
+    void *ptr = sodium_malloc(count * size);
+    if (ptr == NULL) {
+        sodium_memory_audit_log("allocarray", NULL, count * size, __func__, __FILE__, __LINE__, SODIUM_ERROR_MEMORY_ALLOC);
+    }
+    return ptr;
 }
 
 #ifndef HAVE_ALIGNED_MALLOC
@@ -751,8 +809,32 @@ sodium_pad(size_t *padded_buflen_p, unsigned char *buf,
     volatile unsigned char  mask;
     unsigned char           barrier_mask;
 
-    if (blocksize <= 0U) {
-        return -1;
+    /* Check for null pointers */
+    if (buf == NULL) {
+        sodium_exception_raise(SODIUM_EXCEPTION_NULL_POINTER,
+                              __func__, __FILE__, __LINE__,
+                              "Null buffer in sodium_pad", NULL);
+        return SODIUM_ERROR_NULL_POINTER;
+    }
+    
+    /* Check for invalid parameters */
+    if (blocksize <= 0U || blocksize >= (size_t) SIZE_MAX) {
+        sodium_exception_raise(SODIUM_EXCEPTION_INVALID_LENGTH,
+                              __func__, __FILE__, __LINE__,
+                              "Invalid blocksize in sodium_pad", NULL);
+        return SODIUM_ERROR_INVALID_LENGTH;
+    }
+    if (unpadded_buflen >= max_buflen || max_buflen == 0) {
+        sodium_exception_raise(SODIUM_EXCEPTION_BUFFER_OVERFLOW,
+                              __func__, __FILE__, __LINE__,
+                              "Buffer overflow in sodium_pad", NULL);
+        return SODIUM_ERROR_BUFFER_OVERFLOW;
+    }
+    if (unpadded_buflen >= (size_t) SIZE_MAX - blocksize) {
+        sodium_exception_raise(SODIUM_EXCEPTION_MEMORY_SIZE,
+                              __func__, __FILE__, __LINE__,
+                              "Invalid buffer size in sodium_pad", NULL);
+        return SODIUM_ERROR_MEMORY_SIZE;
     }
     xpadlen = blocksize - 1U;
     if ((blocksize & (blocksize - 1U)) == 0U) {
@@ -793,8 +875,26 @@ sodium_unpad(size_t *unpadded_buflen_p, const unsigned char *buf,
     size_t               i;
     size_t               is_barrier;
 
-    if (padded_buflen < blocksize || blocksize <= 0U) {
-        return -1;
+    /* Check for null pointers */
+    if (buf == NULL || unpadded_buflen_p == NULL) {
+        sodium_exception_raise(SODIUM_EXCEPTION_NULL_POINTER,
+                              __func__, __FILE__, __LINE__,
+                              "Null pointer in sodium_unpad", NULL);
+        return SODIUM_ERROR_NULL_POINTER;
+    }
+    
+    /* Check for invalid parameters */
+    if (blocksize <= 0U || blocksize >= (size_t) SIZE_MAX) {
+        sodium_exception_raise(SODIUM_EXCEPTION_INVALID_LENGTH,
+                              __func__, __FILE__, __LINE__,
+                              "Invalid blocksize in sodium_unpad", NULL);
+        return SODIUM_ERROR_INVALID_LENGTH;
+    }
+    if (padded_buflen < blocksize || padded_buflen == 0) {
+        sodium_exception_raise(SODIUM_EXCEPTION_BUFFER_OVERFLOW,
+                              __func__, __FILE__, __LINE__,
+                              "Invalid padded buffer size in sodium_unpad", NULL);
+        return SODIUM_ERROR_BUFFER_OVERFLOW;
     }
     tail = &buf[padded_buflen - 1U];
 

@@ -2,6 +2,7 @@ lib_LTLIBRARIES = \
 	libsodium.la
 
 libsodium_la_SOURCES = \
+	sodium/error_handling.c \
 	crypto_aead/aegis128l/aead_aegis128l.c \
 	crypto_aead/aegis128l/aegis128l_common.h \
 	crypto_aead/aegis128l/aegis128l_soft.c \
