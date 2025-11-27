@@ -127,7 +127,8 @@ libsodium_la_SOURCES = \
 	sodium/core.c \
 	sodium/runtime.c \
 	sodium/utils.c \
-	sodium/version.c
+	sodium/version.c \
+	sodium/error.c
 
 if HAVE_TI_MODE
 libsodium_la_SOURCES += \

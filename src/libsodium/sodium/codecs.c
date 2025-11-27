@@ -20,9 +20,10 @@ sodium_bin2hex(char *const hex, const size_t hex_maxlen,
     int          b;
     int          c;
 
-    if (bin_len >= SIZE_MAX / 2 || hex_maxlen <= bin_len * 2U) {
-        sodium_misuse(); /* LCOV_EXCL_LINE */
-    }
+    SODIUM_CHECK_NULL(hex, NULL);
+    SODIUM_CHECK_NULL(bin, NULL);
+    SODIUM_CHECK_LENGTH(bin_len, 0, SIZE_MAX / 2, NULL);
+    SODIUM_CHECK_LENGTH(hex_maxlen, bin_len * 2 + 1, 0, NULL);
     while (i < bin_len) {
         c = bin[i] & 0xf;
         b = bin[i] >> 4;
@@ -53,6 +54,11 @@ sodium_hex2bin(unsigned char *const bin, const size_t bin_maxlen,
     unsigned char c_num0, c_num;
     unsigned char c_val;
     unsigned char state = 0U;
+
+    SODIUM_CHECK_NULL(bin, -1);
+    SODIUM_CHECK_NULL(hex, -1);
+    SODIUM_CHECK_LENGTH(hex_len, 0, SIZE_MAX, -1);
+    SODIUM_CHECK_LENGTH(bin_maxlen, (hex_len + 1) / 2, 0, -1);
 
     while (hex_pos < hex_len) {
         c        = (unsigned char) hex[hex_pos];
