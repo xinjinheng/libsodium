@@ -225,6 +225,7 @@ TESTS_TARGETS = \
 	core6 \
 	core_keccak1600 \
 	ed25519_convert \
+	error_handling_test \
 	generichash \
 	generichash2 \
 	generichash3 \
@@ -543,6 +544,9 @@ xof_turboshake128_LDADD   = $(TESTS_LDADD)
 
 xof_turboshake256_SOURCE  = cmptest.h xof_turboshake256.c
 xof_turboshake256_LDADD   = $(TESTS_LDADD)
+
+error_handling_test_SOURCE             = error_handling_test.c
+error_handling_test_LDADD              = $(TESTS_LDADD)
 
 if !MINIMAL
 TESTS_TARGETS += \

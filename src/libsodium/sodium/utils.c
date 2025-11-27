@@ -125,6 +125,8 @@ _sodium_dummy_symbol_to_prevent_memzero_lto(void *const  pnt,
 void
 sodium_memzero(void * const pnt, const size_t len)
 {
+    SODIUM_CHECK_NULL(pnt, ); 
+    SODIUM_CHECK_LENGTH(len, 1, SIZE_MAX, );
 #if defined(_WIN32) && !defined(__CRT_INLINE)
     SecureZeroMemory(pnt, len);
 #elif defined(HAVE_MEMSET_S)
@@ -186,6 +188,9 @@ _sodium_dummy_symbol_to_prevent_memcmp_lto(const unsigned char *b1,
 int
 sodium_memcmp(const void *const b1_, const void *const b2_, size_t len)
 {
+    SODIUM_CHECK_NULL(b1_, -1);
+    SODIUM_CHECK_NULL(b2_, -1);
+    SODIUM_CHECK_LENGTH(len, 0, SIZE_MAX, -1);
 #ifdef HAVE_WEAK_SYMBOLS
     const unsigned char *b1 = (const unsigned char *) b1_;
     const unsigned char *b2 = (const unsigned char *) b2_;
@@ -640,7 +645,17 @@ sodium_malloc(const size_t size)
 {
     void *ptr;
 
+    if (size == 0) {
+        sodium_error_raise(SODIUM_ERR_INVALID_PARAMETER, __func__, __FILE__, __LINE__, "Zero size allocation request");
+        return NULL;
+    }
+    if (size >= SIZE_MAX - 1) {
+        sodium_error_raise(SODIUM_ERR_OUT_OF_MEMORY, __func__, __FILE__, __LINE__, "Allocation size too large");
+        errno = ENOMEM;
+        return NULL;
+    }
     if ((ptr = _sodium_malloc(size)) == NULL) {
+        sodium_error_raise(SODIUM_ERR_OUT_OF_MEMORY, __func__, __FILE__, __LINE__, "Memory allocation failed");
         return NULL;
     }
     memset(ptr, (int) GARBAGE_VALUE, size);
@@ -651,7 +666,12 @@ sodium_malloc(const size_t size)
 __attribute__((malloc)) void *
 sodium_allocarray(size_t count, size_t size)
 {
-    if (count > (size_t) 0U && size >= (size_t) SIZE_MAX / count) {
+    if (count == 0 || size == 0) {
+        sodium_error_raise(SODIUM_ERR_INVALID_PARAMETER, __func__, __FILE__, __LINE__, "Zero count or size in allocation request");
+        return NULL;
+    }
+    if (size >= (size_t) SIZE_MAX / count) {
+        sodium_error_raise(SODIUM_ERR_OUT_OF_MEMORY, __func__, __FILE__, __LINE__, "Allocation size too large");
         errno = ENOMEM;
         return NULL;
     }
@@ -662,6 +682,10 @@ sodium_allocarray(size_t count, size_t size)
 void
 sodium_free(void *ptr)
 {
+    if (ptr == NULL) {
+        sodium_error_raise(SODIUM_ERR_INVALID_PARAMETER, __func__, __FILE__, __LINE__, "Attempt to free NULL pointer");
+        return;
+    }
     free(ptr);
 }
 #else
@@ -675,6 +699,7 @@ sodium_free(void *ptr)
     size_t         unprotected_size;
 
     if (ptr == NULL) {
+        sodium_error_raise(SODIUM_ERR_INVALID_PARAMETER, __func__, __FILE__, __LINE__, "Attempt to free NULL pointer");
         return;
     }
     canary_ptr      = ((unsigned char *) ptr) - sizeof canary;
@@ -751,9 +776,11 @@ sodium_pad(size_t *padded_buflen_p, unsigned char *buf,
     volatile unsigned char  mask;
     unsigned char           barrier_mask;
 
-    if (blocksize <= 0U) {
-        return -1;
-    }
+    SODIUM_CHECK_NULL(padded_buflen_p, -1);
+    SODIUM_CHECK_NULL(buf, -1);
+    SODIUM_CHECK_LENGTH(blocksize, 1, SIZE_MAX, -1);
+    SODIUM_CHECK_LENGTH(unpadded_buflen, 0, max_buflen - 1, -1);
+    SODIUM_CHECK_LENGTH(max_buflen, unpadded_buflen + 1, SIZE_MAX, -1);
     xpadlen = blocksize - 1U;
     if ((blocksize & (blocksize - 1U)) == 0U) {
         xpadlen -= unpadded_buflen & (blocksize - 1U);
@@ -765,6 +792,7 @@ sodium_pad(size_t *padded_buflen_p, unsigned char *buf,
     }
     xpadded_len = unpadded_buflen + xpadlen;
     if (xpadded_len >= max_buflen) {
+        sodium_error_raise(SODIUM_ERR_BUFFER_OVERFLOW, __func__, __FILE__, __LINE__, "Buffer overflow in sodium_pad");
         return -1;
     }
     tail = &buf[xpadded_len];
@@ -793,9 +821,10 @@ sodium_unpad(size_t *unpadded_buflen_p, const unsigned char *buf,
     size_t               i;
     size_t               is_barrier;
 
-    if (padded_buflen < blocksize || blocksize <= 0U) {
-        return -1;
-    }
+    SODIUM_CHECK_NULL(unpadded_buflen_p, -1);
+    SODIUM_CHECK_NULL(buf, -1);
+    SODIUM_CHECK_LENGTH(blocksize, 1, SIZE_MAX, -1);
+    SODIUM_CHECK_LENGTH(padded_buflen, blocksize, SIZE_MAX, -1);
     tail = &buf[padded_buflen - 1U];
 
     for (i = 0U; i < blocksize; i++) {
@@ -807,6 +836,10 @@ sodium_unpad(size_t *unpadded_buflen_p, const unsigned char *buf,
         valid |= (unsigned char) is_barrier;
     }
     *unpadded_buflen_p = padded_buflen - 1U - pad_len;
+
+    if (valid == 0U) {
+        sodium_error_raise(SODIUM_ERR_INVALID_PARAMETER, __func__, __FILE__, __LINE__, "Invalid padding in sodium_unpad");
+    }
 
     return (int) (valid - 1U);
 }
